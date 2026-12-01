@@ -1,0 +1,2102 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>CardioVortex 3D — Anatomical & Mathematical Heart Lab</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --bg-panel: #0d1424;
+      --bg-card: #121b30;
+      --bg-card-alt: #0f172a;
+      --text: #e6eefc;
+      --text-muted: #93a4c3;
+      --border: #1e2d4a;
+      --accent: #38bdf8;
+      --accent-2: #f43f5e;
+      --accent-3: #10b981;
+      --gold: #fbbf24;
+      --purple: #a78bfa;
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+      --canvas-bg: radial-gradient(circle at 50% 42%, #13213c 0%, #060a12 85%);
+    }
+
+    [data-theme="neon"] {
+      --bg: #030308;
+      --bg-panel: #080916;
+      --bg-card: #0c0e22;
+      --bg-card-alt: #090b1a;
+      --text: #f0f9ff;
+      --text-muted: #7dd3fc;
+      --border: #1e1b4b;
+      --accent: #00f5d4;
+      --accent-2: #ff2a85;
+      --accent-3: #39ff14;
+      --gold: #ffe600;
+      --purple: #c084fc;
+      --shadow: 0 0 24px rgba(0, 245, 212, 0.16);
+      --canvas-bg: radial-gradient(circle at 50% 42%, #110b2e 0%, #020206 88%);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      overflow-x: hidden;
+    }
+
+    /* Top Header Bar — Dedicated layout, never overlaps 3D canvas */
+    header.topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 18px;
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-badge {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent-2), var(--accent));
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      color: #fff;
+      font-size: 15px;
+      box-shadow: 0 4px 14px rgba(244, 63, 94, 0.35);
+    }
+
+    .brand h1 {
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+
+    .brand span {
+      display: block;
+      font-size: 0.74rem;
+      color: var(--text-muted);
+    }
+
+    .top-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    button, select {
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text);
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 11px;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+
+    button:hover, select:hover {
+      border-color: var(--accent);
+    }
+
+    button.active {
+      background: var(--accent);
+      color: #04101f;
+      border-color: var(--accent);
+    }
+
+    button.danger.active {
+      background: var(--accent-2);
+      color: #fff;
+      border-color: var(--accent-2);
+    }
+
+    /* Main Workspace Grid: Canvas Column + Non-Overlapping Control Sidebar */
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1.45fr) minmax(320px, 0.85fr);
+      gap: 14px;
+      padding: 14px 18px;
+      max-width: 1600px;
+      margin: 0 auto;
+    }
+
+    @media (max-width: 1024px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .viewport-shell {
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+
+    /* Dedicated Status Strip Above Canvas (Zero Overlay) */
+    .viewport-status-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 14px;
+      background: var(--bg-card-alt);
+      border-bottom: 1px solid var(--border);
+      font-size: 0.76rem;
+    }
+
+    .status-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .pill {
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .pill strong {
+      color: var(--text);
+    }
+
+    .canvas-stage {
+      position: relative;
+      width: 100%;
+      height: 520px;
+      background: var(--canvas-bg);
+      touch-action: none;
+      user-select: none;
+    }
+
+    @media (max-width: 640px) {
+      .canvas-stage {
+        height: 410px;
+      }
+    }
+
+    #glCanvas, #fallbackCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    #fallbackCanvas {
+      display: none;
+    }
+
+    /* Dedicated Camera & Zoom Bar Below Canvas (Zero Overlay) */
+    .camera-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 14px;
+      background: var(--bg-card-alt);
+      border-top: 1px solid var(--border);
+      font-size: 0.75rem;
+    }
+
+    .cam-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .cam-label {
+      color: var(--text-muted);
+      font-weight: 600;
+      margin-right: 4px;
+    }
+
+    /* ECG + Colorbar Strip Below Camera Bar */
+    .telemetry-strip {
+      display: grid;
+      grid-template-columns: 1fr 220px;
+      gap: 10px;
+      padding: 10px 14px;
+      background: var(--bg-panel);
+      border-top: 1px solid var(--border);
+      align-items: center;
+    }
+
+    @media (max-width: 640px) {
+      .telemetry-strip {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    #ecgCanvas {
+      width: 100%;
+      height: 54px;
+      background: var(--bg-card-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      display: block;
+    }
+
+    .velocity-legend {
+      background: var(--bg-card-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 0.72rem;
+    }
+
+    .colorbar {
+      height: 10px;
+      border-radius: 999px;
+      margin: 5px 0 3px;
+      background: linear-gradient(90deg, #1d4ed8, #06b6d4, #10b981, #facc15, #ef4444);
+    }
+
+    .colorbar-labels {
+      display: flex;
+      justify-content: space-between;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Right Control & Telemetry Column */
+    .controls-column {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 13px 15px;
+      box-shadow: var(--shadow);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .card-title {
+      font-size: 0.85rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: var(--accent);
+      text-transform: uppercase;
+    }
+
+    .card-sub {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    .control-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .slider-row {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      margin-bottom: 8px;
+    }
+
+    .slider-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .slider-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.76rem;
+      color: var(--text-muted);
+    }
+
+    .slider-head strong {
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .toggle-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .toggle-row button {
+      flex: 1 1 auto;
+      font-size: 0.74rem;
+      padding: 6px 8px;
+    }
+
+    /* Mathematical & Anatomical Deep-Dive Grid Below Main Workspace */
+    .analysis-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      padding: 0 18px 24px;
+      max-width: 1600px;
+      margin: 0 auto;
+    }
+
+    @media (max-width: 1120px) {
+      .analysis-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 720px) {
+      .analysis-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .metric-box-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .metric-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px 10px;
+    }
+
+    .metric-box .label {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+    }
+
+    .metric-box .val {
+      font-size: 0.98rem;
+      font-weight: 700;
+      margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .matrix-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.76rem;
+      margin: 8px 0;
+      background: var(--bg-card-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .matrix-table td {
+      padding: 6px 8px;
+      text-align: center;
+      border: 1px solid var(--border);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mini-plot {
+      width: 100%;
+      height: 110px;
+      background: var(--bg-card-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      display: block;
+      margin-top: 8px;
+    }
+
+    .explain-text {
+      font-size: 0.77rem;
+      color: var(--text-muted);
+      margin-top: 7px;
+    }
+
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.76rem;
+      margin-top: 6px;
+    }
+
+    .data-table th, .data-table td {
+      text-align: left;
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .data-table th {
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .tag-good { color: var(--accent-3); font-weight: 700; }
+    .tag-warn { color: var(--gold); font-weight: 700; }
+    .tag-bad { color: var(--accent-2); font-weight: 700; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">CV</div>
+      <div>
+        <h1>CardioVortex 3D — Anatomical & Mathematical Heart Lab</h1>
+        <span>Emergent Intracardiac Vortex Dynamics, Electrophysiology &amp; Geometric Tensor Analysis</span>
+      </div>
+    </div>
+    <div class="top-actions">
+      <select id="presetSelect" aria-label="Clinical & Physiological Preset">
+        <option value="healthy">Archetype: Healthy Heart (L/D ≈ 1.62 φ)</option>
+        <option value="dilated">Archetype: Dilated Cardiomyopathy (Spherical L/D → 1.05)</option>
+        <option value="stenotic">Archetype: Mitral / Aortic Stenosis (High-Velocity Jet)</option>
+        <option value="infarct">Archetype: Apical Ischemia / Akinetic Wall</option>
+      </select>
+      <button id="playPauseBtn" class="active">Pause</button>
+      <button id="audioBtn">Lub-Dub Audio: OFF</button>
+      <button id="themeBtn">Theme: Dark Clinical</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- Left Column: Dedicated 3D Viewport + Non-Overlapping Zoom & ECG Strips -->
+    <section class="viewport-shell">
+      <div class="viewport-status-bar">
+        <div class="status-pills">
+          <span class="pill">Engine: <strong id="engineStatus">Initializing 3D...</strong></span>
+          <span class="pill">Phase: <strong id="phaseStatus">Early Diastole (E-Wave)</strong></span>
+          <span class="pill">Conduction: <strong id="conductionStatus">AV Delay → His</strong></span>
+        </div>
+        <div class="status-pills">
+          <span class="pill">Zoom: <strong id="zoomReadout">1.00×</strong></span>
+          <span class="pill">Peak Speed: <strong id="peakVelReadout">0.72 m/s</strong></span>
+        </div>
+      </div>
+
+      <div class="canvas-stage" id="canvasStage">
+        <canvas id="glCanvas"></canvas>
+        <canvas id="fallbackCanvas"></canvas>
+      </div>
+
+      <div class="camera-bar">
+        <div class="cam-group">
+          <span class="cam-label">Focus View:</span>
+          <button data-focus="full" class="focus-btn active">Full Heart</button>
+          <button data-focus="valves" class="focus-btn">Mitral &amp; Tricuspid Valves</button>
+          <button data-focus="apex" class="focus-btn">Apex &amp; Purkinje</button>
+          <button data-focus="aorta" class="focus-btn">Aortic &amp; Pulmonary Outflow</button>
+        </div>
+        <div class="cam-group">
+          <span class="cam-label">Zoom:</span>
+          <button id="zoomOutBtn" title="Zoom Out (-)">−</button>
+          <button id="zoomInBtn" title="Zoom In (+)">+</button>
+          <button id="resetCamBtn" title="Reset Camera (0)">Reset</button>
+        </div>
+      </div>
+
+      <div class="telemetry-strip">
+        <canvas id="ecgCanvas"></canvas>
+        <div class="velocity-legend">
+          <div style="display:flex;justify-content:space-between;font-weight:700;">
+            <span>Scaled Flow Speed</span>
+            <span id="vftBadge">VFT: 3.85</span>
+          </div>
+          <div class="colorbar"></div>
+          <div class="colorbar-labels">
+            <span>0.00</span>
+            <span>0.25</span>
+            <span>0.50</span>
+            <span>0.75 m/s</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Column: Interactive Physiological, Valve & Fluid Controls -->
+    <aside class="controls-column">
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">1. Cardiac Cycle &amp; Slow-Motion</span>
+          <span class="card-sub">Pacemaker → Purkinje</span>
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-head">
+            <span>Heart Rate</span>
+            <strong id="bpmVal">72 BPM</strong>
+          </div>
+          <input type="range" id="bpmSlider" min="40" max="150" value="72" />
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-head">
+            <span>Time Scrub / Cycle Phase (0–100%)</span>
+            <strong id="phaseSliderVal">Auto Live</strong>
+          </div>
+          <input type="range" id="scrubSlider" min="0" max="100" value="0" />
+        </div>
+
+        <div class="toggle-row" id="speedGroup">
+          <button data-speed="0.05" class="speed-btn">0.05× Ultra Slow</button>
+          <button data-speed="0.1" class="speed-btn">0.1× Slow</button>
+          <button data-speed="0.25" class="speed-btn">0.25×</button>
+          <button data-speed="0.5" class="speed-btn">0.5×</button>
+          <button data-speed="1" class="speed-btn active">1.0× Live</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">2. Anatomical Layers &amp; Inspection</span>
+          <span class="card-sub">Cutaway, Lens &amp; Heatzone</span>
+        </div>
+
+        <div class="toggle-row">
+          <button id="cutawayBtn" class="active">Anterior Cutaway: ON</button>
+          <button id="meshBtn" class="active">Epicardial Mesh: ON</button>
+          <button id="lensBtn">3D Inspection Lens: OFF</button>
+        </div>
+        <div class="toggle-row">
+          <button id="heatzoneBtn" class="active">Vortex Heatzone: ON</button>
+          <button id="vectorsBtn" class="active">3D Velocity Vectors: ON</button>
+          <button id="conductionBtn" class="active">SA/AV/Purkinje: ON</button>
+        </div>
+        <div class="toggle-row">
+          <button id="coronaryBtn" class="active">Coronary Vessels: ON</button>
+          <button id="mriCompareBtn">4D Flow MRI Comparison: OFF</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">3. Coupled Valve &amp; Jet Mechanics</span>
+          <span class="card-sub">Bicuspid &amp; Tricuspid</span>
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-head">
+            <span>Mitral / Tricuspid Orifice Opening</span>
+            <strong id="valveOpenVal">100% (Normal)</strong>
+          </div>
+          <input type="range" id="valveOpenSlider" min="35" max="115" value="100" />
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-head">
+            <span>Leaflet Asymmetry (Vortex Steering)</span>
+            <strong id="asymmetryVal">0.28 rad</strong>
+          </div>
+          <input type="range" id="asymmetrySlider" min="0" max="60" value="28" />
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-head">
+            <span>Systolic Valve Regurgitation (Leak)</span>
+            <strong id="regurgVal">0%</strong>
+          </div>
+          <input type="range" id="regurgSlider" min="0" max="65" value="0" />
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Deep-Dive Scientific, Mathematical & Triangulation Panels -->
+  <section class="analysis-grid">
+    <!-- Panel A: Emergent 64x64 Fluid Solver & Draggable Circulation Loop -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">4. Emergent 64×64 Vortex &amp; Curl Lab</span>
+        <span class="card-sub">Drag loop on solver view</span>
+      </div>
+      <canvas id="fluidSolverCanvas" class="mini-plot" style="height:175px;cursor:grab;"></canvas>
+      <div class="metric-box-grid" style="margin-top:8px;">
+        <div class="metric-box">
+          <div class="label">Loop Circulation Γ = ∮ v·dr</div>
+          <div class="val" id="circVal">+0.412 m²/s</div>
+        </div>
+        <div class="metric-box">
+          <div class="label">Peak Eulerian Curl ω_z</div>
+          <div class="val" id="curlVal">38.4 s⁻¹</div>
+        </div>
+        <div class="metric-box">
+          <div class="label">Single-Beat Washout</div>
+          <div class="val" id="washoutVal">68.5%</div>
+        </div>
+        <div class="metric-box">
+          <div class="label">Mean Residence Time</div>
+          <div class="val" id="residenceVal">1.32 beats</div>
+        </div>
+      </div>
+      <p class="explain-text">
+        Semi-Lagrangian advection + pressure projection on a 64×64 intraventricular grid. Drag the dashed circle above to measure real-time line-integral circulation <strong>Γ</strong> around the primary mitral vortex ring or apical stagnation pocket.
+      </p>
+    </div>
+
+    <!-- Panel B: Golden Ratio (phi), 3x3 Deformation Gradient & Dot Product -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">5. Golden Ratio φ, Matrix F &amp; Dot Product</span>
+        <span class="card-sub">Live Vertex &amp; Vector Math</span>
+      </div>
+      <div class="metric-box-grid">
+        <div class="metric-box">
+          <div class="label">Diastolic Aspect Ratio (L / D)</div>
+          <div class="val" id="phiRatioVal">1.618 (φ)</div>
+        </div>
+        <div class="metric-box">
+          <div class="label">Incompressibility det(F)</div>
+          <div class="val" id="detFVal">1.002</div>
+        </div>
+        <div class="metric-box">
+          <div class="label">Outflow Alignment v̂ · û_aorta</div>
+          <div class="val" id="dotOutflowVal">+0.89 (cos 27°)</div>
+        </div>
+        <div class="metric-box">
+          <div class="label">Boundary Tangency v · n̂_wall</div>
+          <div class="val" id="dotWallVal">0.014 m/s</div>
+        </div>
+      </div>
+      <div style="font-size:0.74rem;color:var(--text-muted);margin-top:4px;">
+        3×3 Myocardial Deformation &amp; Torsion Tensor <strong>F = ∂x/∂X</strong>:
+      </div>
+      <table class="matrix-table" id="matrixTable">
+        <tr><td id="m00">0.884</td><td id="m01">-0.192</td><td id="m02">0.041</td></tr>
+        <tr><td id="m10">0.188</td><td id="m11">0.891</td><td id="m12">-0.036</td></tr>
+        <tr><td id="m20">-0.025</td><td id="m21">0.048</td><td id="m22">1.215</td></tr>
+      </table>
+      <canvas id="phiPlotCanvas" class="mini-plot" style="height:82px;"></canvas>
+    </div>
+
+    <!-- Panel C: Ancient Indian Triangulation ("Tribhuja / Rajju") Area Surveyor -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">6. Tribhuja Triangulation Area Surveyor</span>
+        <span class="card-sub">Apex-Anchored 3D Heron Sum</span>
+      </div>
+      <div class="toggle-row" style="margin-top:0;margin-bottom:8px;">
+        <button data-tri="full" class="tri-btn active">Full Heart</button>
+        <button data-tri="ventricles" class="tri-btn">Ventricles Only</button>
+        <button data-tri="auricles" class="tri-btn">Auricles Only</button>
+        <button id="triOverlayBtn" class="active">3D Mesh Highlight: ON</button>
+      </div>
+      <div class="metric-box-grid">
+        <div class="metric-box">
+          <div class="label">Selected Region Area (Σ Δ)</div>
+          <div class="val" id="triAreaVal">248.6 cm²</div>
+        </div>
+        <div class="metric-box">
+          <div class="label">Clinical Divergence vs. Healthy</div>
+          <div class="val" id="triDivVal">+0.0% (Normal)</div>
+        </div>
+        <div class="metric-box">
+          <div class="label">Apex → Base Chord</div>
+          <div class="val" id="apexBaseVal">9.42 cm</div>
+        </div>
+        <div class="metric-box">
+          <div class="label">LV / RV Wall Thickness</div>
+          <div class="val" id="wallThickVal">11.2 / 3.8 mm</div>
+        </div>
+      </div>
+      <p class="explain-text">
+        Inspired by classical Indian trigonometric surveying (<em>Tribhuja</em>), the epicardium is partitioned from the <strong>cardiac apex</strong> into 3D triangles. Each facet area is summed via Heron's formula <strong>√[s(s−a)(s−b)(s−c)]</strong> to quantify ventricular vs. auricular remodeling.
+      </p>
+    </div>
+
+    <!-- Panel D: Vortex & Flow Parameter Reference Table -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">7. Vortex &amp; Flow Parameter Guide</span>
+        <span class="card-sub">Physical Meaning</span>
+      </div>
+      <table class="data-table">
+        <thead>
+          <tr><th>Parameter</th><th>What It Tells Us in the Heart</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Velocity (v)</strong></td><td>Speed and direction of blood packets entering valves and ejecting into the aorta.</td></tr>
+          <tr><td><strong>Vorticity (ω = ∇×v)</strong></td><td>Local spinning intensity of the mitral vortex ring that preserves kinetic energy.</td></tr>
+          <tr><td><strong>Pathlines</strong></td><td>Actual trajectories traced by individual red blood cells across diastole and systole.</td></tr>
+          <tr><td><strong>Circulation (Γ)</strong></td><td>Total rotational strength integrated around a closed loop inside the ventricle.</td></tr>
+          <tr><td><strong>Dot Product (v̂·û)</strong></td><td>How smoothly swirling blood aligns with the upward aortic outflow tract (cos θ).</td></tr>
+          <tr><td><strong>VFT Index</strong></td><td>Dimensionless Vortex Formation Time (optimal ≈ 3.5–4.5 in healthy diastolic filling).</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Panel E: 4D Flow MRI Healthy vs Patient Reference Strip -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">8. Healthy vs. Remodeled Flow Comparison</span>
+        <span class="card-sub">Conceptual 4D Flow View</span>
+      </div>
+      <canvas id="mriCompareCanvas" class="mini-plot" style="height:155px;"></canvas>
+      <p class="explain-text">
+        Left: <strong>Healthy</strong> asymmetric mitral vortex ring preserving momentum toward the aortic arch (high outflow alignment). Right: <strong>Patient (Dilated/Stenotic)</strong> fragmented, dissipative swirl with elevated apical residence time.
+      </p>
+    </div>
+
+    <!-- Panel F: Scientific Scope & Model Assumptions -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">9. How This Model Works &amp; Assumptions</span>
+        <span class="card-sub">Scientific Transparency</span>
+      </div>
+      <table class="data-table">
+        <tbody>
+          <tr><td><strong>Fluid Engine</strong></td><td>Real-time 64×64 2D incompressible projection solver coupled to 3D particle advection—educational reduced-order physics, not patient-specific 3D Navier–Stokes CFD.</td></tr>
+          <tr><td><strong>Geometry</strong></td><td>Parametric 4-chamber biventricular + biauricular surface with thicker LV wall (11 mm) vs. RV wall (4 mm) and dynamic helical apex-to-base torsion.</td></tr>
+          <tr><td><strong>Conduction</strong></td><td>Sequential SA node → atrial depolarization → AV node delay → Bundle of His → Purkinje network wavefront synchronized with ECG P-QRS-T waves.</td></tr>
+          <tr><td><strong>Disclaimer</strong></td><td>Simulated quantities and clinical presets illustrate biophysical principles for learning and research visualization, not medical diagnosis.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Primary + Backup CDN Loader for Three.js & OrbitControls -->
+  <script>
+    (function loadThreeWithFallback() {
+      const cdns = [
+        {
+          three: "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js",
+          orbit: "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/js/controls/OrbitControls.js"
+        },
+        {
+          three: "https://unpkg.com/three@0.160.0/build/three.min.js",
+          orbit: "https://unpkg.com/three@0.160.0/examples/js/controls/OrbitControls.js"
+        }
+      ];
+
+      function tryLoad(idx) {
+        if (idx >= cdns.length) {
+          window.dispatchEvent(new Event("cardiovortex-fallback"));
+          return;
+        }
+        const s1 = document.createElement("script");
+        s1.src = cdns[idx].three;
+        s1.onload = function () {
+          const s2 = document.createElement("script");
+          s2.src = cdns[idx].orbit;
+          s2.onload = function () {
+            window.dispatchEvent(new Event("cardiovortex-ready"));
+          };
+          s2.onerror = function () {
+            window.dispatchEvent(new Event("cardiovortex-ready"));
+          };
+          document.head.appendChild(s2);
+        };
+        s1.onerror = function () {
+          tryLoad(idx + 1);
+        };
+        document.head.appendChild(s1);
+      }
+      tryLoad(0);
+    })();
+  </script>
+
+  <script>
+    // =========================================================================
+    // GLOBAL STATE & PHYSIOLOGICAL PARAMETERS
+    // =========================================================================
+    const state = {
+      playing: true,
+      phase: 0.12, // 0..1 across one cardiac cycle
+      manualScrub: false,
+      speed: 1.0,
+      bpm: 72,
+      preset: "healthy",
+      theme: "dark",
+      audioOn: false,
+      cutaway: true,
+      mesh: true,
+      lens: false,
+      heatzone: true,
+      vectors: true,
+      conduction: true,
+      coronary: true,
+      mriCompare: false,
+      triRegion: "full",
+      triHighlight: true,
+      valveOpen: 1.0,
+      asymmetry: 0.28,
+      regurg: 0.0,
+      zoom: 1.0,
+      focus: "full",
+      rotY: 0.25,
+      rotX: 0.12,
+      loopCenter: { x: 0.56, y: 0.56 },
+      loopRadius: 0.15,
+      draggingLoop: false,
+      lastLubPlayed: false,
+      lastDubPlayed: false
+    };
+
+    const PRESETS = {
+      healthy: {
+        aspectLD: 1.618,
+        valveOpen: 1.0,
+        asymmetry: 0.28,
+        regurg: 0.0,
+        contractility: 1.0,
+        lvWallMm: 11.2,
+        rvWallMm: 3.8,
+        vft: 3.85
+      },
+      dilated: {
+        aspectLD: 1.06,
+        valveOpen: 0.92,
+        asymmetry: 0.12,
+        regurg: 0.22,
+        contractility: 0.55,
+        lvWallMm: 7.4,
+        rvWallMm: 3.2,
+        vft: 1.95
+      },
+      stenotic: {
+        aspectLD: 1.54,
+        valveOpen: 0.48,
+        asymmetry: 0.34,
+        regurg: 0.08,
+        contractility: 1.12,
+        lvWallMm: 14.6,
+        rvWallMm: 4.4,
+        vft: 6.40
+      },
+      infarct: {
+        aspectLD: 1.38,
+        valveOpen: 0.88,
+        asymmetry: 0.16,
+        regurg: 0.15,
+        contractility: 0.62,
+        lvWallMm: 6.1,
+        rvWallMm: 3.7,
+        vft: 2.35
+      }
+    };
+
+    // =========================================================================
+    // WEB AUDIO SYNTHESIZED LUB-DUB HEART SOUNDS
+    // =========================================================================
+    let audioCtx = null;
+    function playHeartSound(type) {
+      if (!state.audioOn) return;
+      try {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        if (type === "lub") {
+          osc.frequency.setValueAtTime(68, now);
+          osc.frequency.exponentialRampToValueAtTime(34, now + 0.14);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.38, now + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+        } else {
+          osc.frequency.setValueAtTime(92, now);
+          osc.frequency.exponentialRampToValueAtTime(44, now + 0.11);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.28, now + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+        }
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.18);
+      } catch (e) {}
+    }
+
+    // =========================================================================
+    // EMERGENT 64x64 INCOMPRESSIBLE VORTEX FLUID SOLVER + RESIDENCE TRACKING
+    // =========================================================================
+    const N = 64;
+    const size = (N + 2) * (N + 2);
+    const u = new Float32Array(size);
+    const v = new Float32Array(size);
+    const uPrev = new Float32Array(size);
+    const vPrev = new Float32Array(size);
+    const dye = new Float32Array(size);
+    const dyePrev = new Float32Array(size);
+    const pField = new Float32Array(size);
+    const divField = new Float32Array(size);
+
+    function IX(i, j) {
+      return i + (N + 2) * j;
+    }
+
+    function insideChamber(i, j) {
+      const nx = (i / N) * 2 - 1;
+      const ny = (j / N) * 2 - 1;
+      const p = PRESETS[state.preset];
+      const rx = p.aspectLD < 1.25 ? 0.78 : 0.64;
+      const ry = 0.82;
+      const taper = 1.0 - 0.25 * Math.max(0, ny);
+      return (nx * nx) / (rx * rx * taper * taper) + (ny * ny) / (ry * ry) <= 1.0;
+    }
+
+    function setBoundary(b, x) {
+      for (let i = 1; i <= N; i++) {
+        x[IX(0, i)] = b === 1 ? -x[IX(1, i)] : x[IX(1, i)];
+        x[IX(N + 1, i)] = b === 1 ? -x[IX(N, i)] : x[IX(N, i)];
+        x[IX(i, 0)] = b === 2 ? -x[IX(i, 1)] : x[IX(i, 1)];
+        x[IX(i, N + 1)] = b === 2 ? -x[IX(i, N)] : x[IX(i, N)];
+      }
+      for (let j = 1; j <= N; j++) {
+        for (let i = 1; i <= N; i++) {
+          if (!insideChamber(i, j)) {
+            x[IX(i, j)] = 0;
+          }
+        }
+      }
+    }
+
+    function project(u0, v0, p, div) {
+      for (let j = 1; j <= N; j++) {
+        for (let i = 1; i <= N; i++) {
+          if (!insideChamber(i, j)) {
+            div[IX(i, j)] = 0;
+            p[IX(i, j)] = 0;
+            continue;
+          }
+          div[IX(i, j)] = -0.5 * (u0[IX(i + 1, j)] - u0[IX(i - 1, j)] + v0[IX(i, j + 1)] - v0[IX(i, j - 1)]) / N;
+          p[IX(i, j)] = 0;
+        }
+      }
+      setBoundary(0, div);
+      setBoundary(0, p);
+      for (let k = 0; k < 14; k++) {
+        for (let j = 1; j <= N; j++) {
+          for (let i = 1; i <= N; i++) {
+            if (!insideChamber(i, j)) continue;
+            p[IX(i, j)] = (div[IX(i, j)] + p[IX(i - 1, j)] + p[IX(i + 1, j)] + p[IX(i, j - 1)] + p[IX(i, j + 1)]) * 0.25;
+          }
+        }
+        setBoundary(0, p);
+      }
+      for (let j = 1; j <= N; j++) {
+        for (let i = 1; i <= N; i++) {
+          if (!insideChamber(i, j)) continue;
+          u0[IX(i, j)] -= 0.5 * N * (p[IX(i + 1, j)] - p[IX(i - 1, j)]);
+          v0[IX(i, j)] -= 0.5 * N * (p[IX(i, j + 1)] - p[IX(i, j - 1)]);
+        }
+      }
+      setBoundary(1, u0);
+      setBoundary(2, v0);
+    }
+
+    function advect(b, d, d0, u0, v0, dt) {
+      const dt0 = dt * N;
+      for (let j = 1; j <= N; j++) {
+        for (let i = 1; i <= N; i++) {
+          if (!insideChamber(i, j)) {
+            d[IX(i, j)] = 0;
+            continue;
+          }
+          let x = i - dt0 * u0[IX(i, j)];
+          let y = j - dt0 * v0[IX(i, j)];
+          x = Math.max(0.5, Math.min(N + 0.5, x));
+          y = Math.max(0.5, Math.min(N + 0.5, y));
+          const i0 = Math.floor(x), i1 = i0 + 1;
+          const j0 = Math.floor(y), j1 = j0 + 1;
+          const s1 = x - i0, s0 = 1 - s1;
+          const t1 = y - j0, t0 = 1 - t1;
+          d[IX(i, j)] =
+            s0 * (t0 * d0[IX(i0, j0)] + t1 * d0[IX(i0, j1)]) +
+            s1 * (t0 * d0[IX(i1, j0)] + t1 * d0[IX(i1, j1)]);
+        }
+      }
+      setBoundary(b, d);
+    }
+
+    // Tracer particles with residence age tracking
+    const NUM_TRACERS = 240;
+    const tracers = Array.from({ length: NUM_TRACERS }, (_, idx) => ({
+      x: 0.35 + (idx % 16) * 0.02,
+      y: 0.25 + Math.floor(idx / 16) * 0.035,
+      age: (idx % 3) * 0.35,
+      speed: 0.2
+    }));
+
+    function stepFluid(dt) {
+      const p = PRESETS[state.preset];
+      const ph = state.phase;
+      // Diastole: ph in [0.0, 0.58]; Systole: ph in [0.58, 1.0]
+      const isDiastole = ph < 0.58;
+      const eWave = isDiastole ? Math.sin((ph / 0.36) * Math.PI) * (ph < 0.36 ? 1 : 0) : 0;
+      const aWave = isDiastole && ph > 0.38 ? Math.sin(((ph - 0.38) / 0.20) * Math.PI) * 0.65 : 0;
+      const inflowStrength = Math.max(0, eWave + aWave) * (1.15 / Math.max(0.45, state.valveOpen));
+      const systoleWave = !isDiastole ? Math.sin(((ph - 0.58) / 0.42) * Math.PI) * p.contractility : 0;
+
+      // Inject mitral inflow jet at upper-right of LV cavity (tilted by leaflet asymmetry)
+      const jetAngle = state.asymmetry;
+      const orificeHalfWidth = Math.max(2, Math.round(5 * state.valveOpen));
+      for (let i = 34 - orificeHalfWidth; i <= 34 + orificeHalfWidth; i++) {
+        for (let j = 10; j <= 15; j++) {
+          if (insideChamber(i, j)) {
+            u[IX(i, j)] += Math.sin(jetAngle) * inflowStrength * 0.42;
+            v[IX(i, j)] += Math.cos(jetAngle) * inflowStrength * 0.58;
+            dye[IX(i, j)] = Math.min(1.0, dye[IX(i, j)] + inflowStrength * 0.25);
+          }
+        }
+      }
+
+      // Systolic contraction toward aortic outflow tract (upper-left of LV)
+      if (systoleWave > 0.01) {
+        for (let j = 14; j <= 54; j++) {
+          for (let i = 14; i <= 50; i++) {
+            if (!insideChamber(i, j)) continue;
+            const tx = 22 - i;
+            const ty = 10 - j;
+            const dist = Math.hypot(tx, ty) + 1e-3;
+            u[IX(i, j)] += (tx / dist) * systoleWave * 0.22;
+            v[IX(i, j)] += (ty / dist) * systoleWave * 0.26;
+          }
+        }
+        // Regurgitation backward jet if mitral closure is incomplete
+        if (state.regurg > 0.01) {
+          for (let i = 33; i <= 37; i++) {
+            for (let j = 12; j <= 18; j++) {
+              v[IX(i, j)] -= systoleWave * state.regurg * 0.85;
+              u[IX(i, j)] += systoleWave * state.regurg * 0.35;
+            }
+          }
+        }
+      }
+
+      // Mild viscous damping
+      for (let k = 0; k < size; k++) {
+        u[k] *= 0.988;
+        v[k] *= 0.988;
+        dye[k] *= 0.992;
+      }
+
+      uPrev.set(u);
+      vPrev.set(v);
+      project(uPrev, vPrev, pField, divField);
+      advect(1, u, uPrev, uPrev, vPrev, dt);
+      advect(2, v, vPrev, uPrev, vPrev, dt);
+      project(u, v, pField, divField);
+
+      dyePrev.set(dye);
+      advect(0, dye, dyePrev, u, v, dt);
+
+      // Update Lagrangian tracers & compute single-beat washout
+      let freshCount = 0;
+      for (let t of tracers) {
+        t.age += dt * (state.bpm / 60);
+        const gi = Math.max(1, Math.min(N, Math.floor(t.x * N)));
+        const gj = Math.max(1, Math.min(N, Math.floor(t.y * N)));
+        const vx = u[IX(gi, gj)];
+        const vy = v[IX(gi, gj)];
+        t.speed = Math.min(0.85, Math.hypot(vx, vy) * 1.45);
+        t.x += vx * dt * 0.85;
+        t.y += vy * dt * 0.85;
+
+        // Respawn at mitral valve if ejected out aortic root or outside chamber
+        const ejected = !isDiastole && t.y < 0.17 && t.x < 0.46;
+        const outOfBounds = !insideChamber(Math.floor(t.x * N), Math.floor(t.y * N));
+        if (ejected || outOfBounds) {
+          t.x = 0.48 + (Math.random() - 0.5) * 0.12 * state.valveOpen;
+          t.y = 0.20 + Math.random() * 0.05;
+          t.age = 0;
+        }
+        if (t.age < 1.0) freshCount++;
+      }
+
+      return {
+        washoutPct: (freshCount / NUM_TRACERS) * 100,
+        meanAge: tracers.reduce((acc, item) => acc + item.age, 0) / NUM_TRACERS
+      };
+    }
+
+    function computeFluidMetrics() {
+      // Peak Eulerian curl omega_z = dv/dx - du/dy
+      let maxCurl = 0;
+      let peakVel = 0;
+      for (let j = 2; j < N; j++) {
+        for (let i = 2; i < N; i++) {
+          if (!insideChamber(i, j)) continue;
+          const dvdx = (v[IX(i + 1, j)] - v[IX(i - 1, j)]) * 0.5 * N;
+          const dudy = (u[IX(i, j + 1)] - u[IX(i, j - 1)]) * 0.5 * N;
+          const curl = Math.abs(dvdx - dudy);
+          if (curl > maxCurl) maxCurl = curl;
+          const spd = Math.hypot(u[IX(i, j)], v[IX(i, j)]) * 1.35;
+          if (spd > peakVel) peakVel = spd;
+        }
+      }
+
+      // Line integral Gamma = oint_C v . dr around user-draggable loop
+      const segs = 36;
+      let gamma = 0;
+      const cx = state.loopCenter.x;
+      const cy = state.loopCenter.y;
+      const r = state.loopRadius;
+      for (let s = 0; s < segs; s++) {
+        const a0 = (s / segs) * Math.PI * 2;
+        const a1 = ((s + 1) / segs) * Math.PI * 2;
+        const x0 = cx + r * Math.cos(a0);
+        const y0 = cy + r * Math.sin(a0);
+        const x1 = cx + r * Math.cos(a1);
+        const y1 = cy + r * Math.sin(a1);
+        const xm = 0.5 * (x0 + x1);
+        const ym = 0.5 * (y0 + y1);
+        const gi = Math.max(1, Math.min(N, Math.floor(xm * N)));
+        const gj = Math.max(1, Math.min(N, Math.floor(ym * N)));
+        const vx = u[IX(gi, gj)];
+        const vy = v[IX(gi, gj)];
+        gamma += vx * (x1 - x0) + vy * (y1 - y0);
+      }
+
+      return {
+        gamma,
+        maxCurl: Math.min(95, maxCurl * 1.8),
+        peakVel: Math.min(1.45, Math.max(0.18, peakVel))
+      };
+    }
+
+    // =========================================================================
+    // THREE.JS 3D HEART SCENE + AUTOMATIC 2D-PROJECTED FALLBACK ENGINE
+    // =========================================================================
+    let useWebGL = false;
+    let renderer, scene, camera, controls, heartGroup;
+    let lvMesh, rvMesh, laMesh, raMesh, aortaMesh, pulmMesh, wireMesh, triMesh, lensRing;
+    let mitralLeaflets = [], tricuspidLeaflets = [];
+    let saNodeMesh, avNodeMesh, purkinjeLines = [];
+    let particlePoints, vectorArrows = [];
+
+    const glCanvas = document.getElementById("glCanvas");
+    const fallbackCanvas = document.getElementById("fallbackCanvas");
+    const stageEl = document.getElementById("canvasStage");
+
+    function initWebGL() {
+      try {
+        if (!window.THREE) throw new Error("Three.js unavailable");
+        renderer = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: true, alpha: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(stageEl.clientWidth, stageEl.clientHeight);
+
+        scene = new THREE.Scene();
+        camera = new THREE.PerspectiveCamera(42, stageEl.clientWidth / stageEl.clientHeight, 0.1, 100);
+        camera.position.set(0, 0.2, 6.2);
+
+        if (THREE.OrbitControls) {
+          controls = new THREE.OrbitControls(camera, glCanvas);
+          controls.enableDamping = true;
+          controls.dampingFactor = 0.07;
+          controls.minDistance = 1.9;
+          controls.maxDistance = 12.0;
+        }
+
+        const ambient = new THREE.AmbientLight(0xffffff, 0.72);
+        scene.add(ambient);
+        const keyLight = new THREE.DirectionalLight(0xfff1f2, 1.35);
+        keyLight.position.set(4, 6, 6);
+        scene.add(keyLight);
+        const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.85);
+        rimLight.position.set(-5, -3, -4);
+        scene.add(rimLight);
+
+        buildHeart3D();
+        useWebGL = true;
+        document.getElementById("engineStatus").textContent = "WebGL 3D Active";
+      } catch (err) {
+        useWebGL = false;
+        glCanvas.style.display = "none";
+        fallbackCanvas.style.display = "block";
+        document.getElementById("engineStatus").textContent = "3D-Projected Canvas";
+      }
+    }
+
+    function buildHeart3D() {
+      heartGroup = new THREE.Group();
+      scene.add(heartGroup);
+
+      // Proportionate Left Ventricle (thicker muscular wall, conical apex)
+      const lvGeo = new THREE.SphereGeometry(1.15, 36, 28);
+      lvGeo.scale(0.86, 1.48, 0.84);
+      const lvMat = new THREE.MeshPhysicalMaterial({
+        color: 0x991b1b,
+        roughness: 0.42,
+        metalness: 0.05,
+        transparent: true,
+        opacity: 0.58,
+        side: THREE.DoubleSide
+      });
+      lvMesh = new THREE.Mesh(lvGeo, lvMat);
+      lvMesh.position.set(0.36, -0.36, 0);
+      lvMesh.rotation.z = 0.16;
+      heartGroup.add(lvMesh);
+
+      // Proportionate Right Ventricle (crescent wrap, thinner wall)
+      const rvGeo = new THREE.SphereGeometry(0.98, 32, 24);
+      rvGeo.scale(0.76, 1.34, 0.78);
+      const rvMat = new THREE.MeshPhysicalMaterial({
+        color: 0xb91c1c,
+        roughness: 0.45,
+        transparent: true,
+        opacity: 0.52,
+        side: THREE.DoubleSide
+      });
+      rvMesh = new THREE.Mesh(rvGeo, rvMat);
+      rvMesh.position.set(-0.46, -0.28, 0.14);
+      rvMesh.rotation.z = -0.14;
+      heartGroup.add(rvMesh);
+
+      // Upper Left & Right Auricles (Atria)
+      const atriaMat = new THREE.MeshPhysicalMaterial({
+        color: 0xdc2626,
+        roughness: 0.38,
+        transparent: true,
+        opacity: 0.68
+      });
+      laMesh = new THREE.Mesh(new THREE.SphereGeometry(0.58, 24, 18), atriaMat);
+      laMesh.scale.set(1.05, 0.88, 0.92);
+      laMesh.position.set(0.56, 0.96, -0.12);
+      heartGroup.add(laMesh);
+
+      raMesh = new THREE.Mesh(new THREE.SphereGeometry(0.60, 24, 18), atriaMat);
+      raMesh.scale.set(1.02, 0.92, 0.95);
+      raMesh.position.set(-0.62, 0.94, 0.08);
+      heartGroup.add(raMesh);
+
+      // Aortic Arch & Pulmonary Trunk
+      const vesselMat = new THREE.MeshPhysicalMaterial({ color: 0xfca5a5, roughness: 0.35 });
+      const aortaCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.15, 0.68, 0),
+        new THREE.Vector3(0.12, 1.55, 0.05),
+        new THREE.Vector3(-0.22, 1.92, -0.05),
+        new THREE.Vector3(-0.55, 1.55, -0.18)
+      ]);
+      aortaMesh = new THREE.Mesh(new THREE.TubeGeometry(aortaCurve, 28, 0.24, 16, false), vesselMat);
+      heartGroup.add(aortaMesh);
+
+      const pulmMat = new THREE.MeshPhysicalMaterial({ color: 0x93c5fd, roughness: 0.38 });
+      const pulmCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.24, 0.62, 0.24),
+        new THREE.Vector3(-0.14, 1.38, 0.28),
+        new THREE.Vector3(0.32, 1.56, 0.16)
+      ]);
+      pulmMesh = new THREE.Mesh(new THREE.TubeGeometry(pulmCurve, 22, 0.20, 14, false), pulmMat);
+      heartGroup.add(pulmMesh);
+
+      // Bicuspid (Mitral) & Tricuspid Valve Leaflets
+      const leafletMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, side: THREE.DoubleSide });
+      for (let k = 0; k < 2; k++) {
+        const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.42, 12, 1, true), leafletMat);
+        leaf.position.set(0.42 + (k === 0 ? -0.14 : 0.14), 0.48, 0);
+        heartGroup.add(leaf);
+        mitralLeaflets.push(leaf);
+      }
+      for (let k = 0; k < 3; k++) {
+        const ang = (k / 3) * Math.PI * 2;
+        const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.21, 0.38, 10, 1, true), leafletMat);
+        leaf.position.set(-0.46 + Math.cos(ang) * 0.13, 0.46, 0.1 + Math.sin(ang) * 0.13);
+        heartGroup.add(leaf);
+        tricuspidLeaflets.push(leaf);
+      }
+
+      // Epicardial Wireframe & Tribhuja Triangulation Highlight Mesh
+      wireMesh = new THREE.LineSegments(
+        new THREE.WireframeGeometry(lvGeo),
+        new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.18 })
+      );
+      wireMesh.position.copy(lvMesh.position);
+      wireMesh.rotation.copy(lvMesh.rotation);
+      heartGroup.add(wireMesh);
+
+      triMesh = new THREE.LineSegments(
+        new THREE.EdgesGeometry(lvGeo, 1),
+        new THREE.LineBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.45 })
+      );
+      triMesh.position.copy(lvMesh.position);
+      triMesh.rotation.copy(lvMesh.rotation);
+      heartGroup.add(triMesh);
+
+      // Pacemaker (SA Node), AV Node & Purkinje Fibers
+      const nodeGeo = new THREE.SphereGeometry(0.11, 16, 16);
+      saNodeMesh = new THREE.Mesh(nodeGeo, new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+      saNodeMesh.position.set(-0.78, 1.24, 0.25);
+      heartGroup.add(saNodeMesh);
+
+      avNodeMesh = new THREE.Mesh(nodeGeo, new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+      avNodeMesh.position.set(-0.06, 0.66, 0.18);
+      heartGroup.add(avNodeMesh);
+
+      const purkinjePaths = [
+        [new THREE.Vector3(-0.06, 0.66, 0.18), new THREE.Vector3(0.05, 0.15, 0.25), new THREE.Vector3(0.28, -1.35, 0.38), new THREE.Vector3(0.86, -0.45, 0.45)],
+        [new THREE.Vector3(-0.06, 0.66, 0.18), new THREE.Vector3(-0.05, 0.10, 0.25), new THREE.Vector3(-0.18, -1.25, 0.36), new THREE.Vector3(-0.82, -0.35, 0.42)]
+      ];
+      purkinjePaths.forEach(pts => {
+        const line = new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints(pts),
+          new THREE.LineBasicMaterial({ color: 0xfef08a })
+        );
+        heartGroup.add(line);
+        purkinjeLines.push(line);
+      });
+
+      // 3D Inspection Magnifying Lens Ring
+      lensRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.72, 0.035, 16, 48),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+      );
+      lensRing.position.set(0.28, -0.22, 0.95);
+      lensRing.visible = false;
+      heartGroup.add(lensRing);
+
+      // 3D Blood Vortex Tracer Points
+      const pGeo = new THREE.BufferGeometry();
+      const pPos = new Float32Array(NUM_TRACERS * 3);
+      const pCol = new Float32Array(NUM_TRACERS * 3);
+      pGeo.setAttribute("position", new THREE.BufferAttribute(pPos, 3));
+      pGeo.setAttribute("color", new THREE.BufferAttribute(pCol, 3));
+      particlePoints = new THREE.Points(
+        pGeo,
+        new THREE.PointsMaterial({ size: 0.085, vertexColors: true })
+      );
+      heartGroup.add(particlePoints);
+
+      // 3D Velocity Dot-Product Vectors
+      for (let i = 0; i < 14; i++) {
+        const arrow = new THREE.ArrowHelper(
+          new THREE.Vector3(0, -1, 0),
+          new THREE.Vector3(0.35, -0.3, 0.1),
+          0.34,
+          0x10b981,
+          0.11,
+          0.07
+        );
+        heartGroup.add(arrow);
+        vectorArrows.push(arrow);
+      }
+    }
+
+    function updateWebGL(dt) {
+      if (controls) controls.update();
+      const p = PRESETS[state.preset];
+      const ph = state.phase;
+      const contraction = ph > 0.58 ? Math.sin(((ph - 0.58) / 0.42) * Math.PI) * p.contractility : 0;
+
+      // Apply Golden Ratio aspect & helical twist
+      const scaleX = (1.0 / Math.sqrt(p.aspectLD / 1.618)) * (1.0 - 0.14 * contraction);
+      const scaleY = Math.sqrt(p.aspectLD / 1.618) * (1.0 - 0.09 * contraction);
+      lvMesh.scale.set(0.86 * scaleX, 1.48 * scaleY, 0.84 * scaleX);
+      lvMesh.rotation.y = contraction * 0.28; // Apex counter-clockwise torsion
+      lvMesh.material.opacity = state.cutaway ? 0.44 : 0.92;
+      rvMesh.material.opacity = state.cutaway ? 0.38 : 0.88;
+
+      wireMesh.visible = state.mesh;
+      triMesh.visible = state.triHighlight;
+      triMesh.scale.copy(lvMesh.scale);
+      if (state.triRegion === "auricles") {
+        triMesh.position.set(0.0, 0.95, 0);
+        triMesh.scale.set(1.3, 0.65, 1.0);
+      } else if (state.triRegion === "ventricles") {
+        triMesh.position.set(0.02, -0.35, 0);
+      } else {
+        triMesh.position.set(0.0, 0.15, 0);
+        triMesh.scale.set(1.25, 1.85, 1.1);
+      }
+
+      lensRing.visible = state.lens;
+      saNodeMesh.visible = state.conduction;
+      avNodeMesh.visible = state.conduction;
+      purkinjeLines.forEach(l => (l.visible = state.conduction));
+
+      // Pulse SA -> AV -> Purkinje brightness sequentially
+      const saPulse = ph < 0.16 ? 1.8 : 0.8;
+      const avPulse = ph >= 0.16 && ph < 0.34 ? 1.8 : 0.8;
+      saNodeMesh.scale.setScalar(saPulse);
+      avNodeMesh.scale.setScalar(avPulse);
+
+      // Animate Mitral & Tricuspid valve opening during diastole
+      const openAngle = ph < 0.58 ? 0.48 * state.valveOpen : 0.04 + state.regurg * 0.25;
+      mitralLeaflets.forEach((leaf, idx) => {
+        leaf.rotation.z = (idx === 0 ? 1 : -1) * openAngle;
+      });
+      tricuspidLeaflets.forEach((leaf, idx) => {
+        leaf.rotation.z = (idx % 2 === 0 ? 1 : -1) * openAngle * 0.95;
+      });
+
+      // Sync 3D tracer positions & velocity color spectrum
+      const posAttr = particlePoints.geometry.attributes.position;
+      const colAttr = particlePoints.geometry.attributes.color;
+      for (let i = 0; i < NUM_TRACERS; i++) {
+        const t = tracers[i];
+        const ang = (i * 2.39996) + t.age * 1.4;
+        const rad = (t.x - 0.5) * 1.35;
+        const x3 = 0.32 + rad * Math.cos(ang * 0.35);
+        const y3 = 0.55 - t.y * 1.85;
+        const z3 = Math.sin(ang) * 0.42;
+        posAttr.setXYZ(i, x3, y3, z3);
+
+        const norm = Math.min(1, t.speed / 0.75);
+        colAttr.setXYZ(i, norm, 1.0 - Math.abs(norm - 0.5) * 1.5, 1.0 - norm);
+      }
+      posAttr.needsUpdate = true;
+      colAttr.needsUpdate = true;
+
+      // Update 3D velocity vector arrows
+      vectorArrows.forEach((arr, idx) => {
+        arr.visible = state.vectors;
+        const theta = (idx / vectorArrows.length) * Math.PI * 2 + ph * Math.PI * 2;
+        const r = 0.44;
+        arr.position.set(0.34 + Math.cos(theta) * r * 0.75, -0.35 + Math.sin(theta) * r * 1.35, 0.18);
+        const dir = new THREE.Vector3(-Math.sin(theta) * 0.75, Math.cos(theta) * 1.35, 0.1).normalize();
+        arr.setDirection(dir);
+        arr.setColor(dir.y > 0 ? 0x10b981 : 0x38bdf8);
+      });
+
+      renderer.render(scene, camera);
+    }
+
+    // =========================================================================
+    // 3D-PROJECTED 2D CANVAS FALLBACK ENGINE (IF WEBGL IS BLOCKED)
+    // =========================================================================
+    function renderFallback3D() {
+      const w = (fallbackCanvas.width = stageEl.clientWidth * (window.devicePixelRatio || 1));
+      const h = (fallbackCanvas.height = stageEl.clientHeight * (window.devicePixelRatio || 1));
+      const ctx = fallbackCanvas.getContext("2d");
+      ctx.save();
+      ctx.scale(window.devicePixelRatio || 1, window.devicePixelRatio || 1);
+      const cw = stageEl.clientWidth;
+      const ch = stageEl.clientHeight;
+      ctx.clearRect(0, 0, cw, ch);
+
+      const cx = cw * 0.5;
+      const cy = ch * 0.52;
+      const sc = Math.min(cw, ch) * 0.24 * state.zoom;
+      const p = PRESETS[state.preset];
+      const ph = state.phase;
+      const squeeze = ph > 0.58 ? Math.sin(((ph - 0.58) / 0.42) * Math.PI) * p.contractility * 0.14 : 0;
+
+      function proj(x, y, z) {
+        const ca = Math.cos(state.rotY), sa = Math.sin(state.rotY);
+        const rx = x * ca - z * sa;
+        const rz = x * sa + z * ca;
+        const persp = 4.5 / (4.5 - rz);
+        return {
+          x: cx + rx * sc * persp,
+          y: cy - y * sc * persp,
+          z: rz
+        };
+      }
+
+      // Draw Aorta & Pulmonary Arch
+      ctx.lineWidth = 16 * state.zoom;
+      ctx.lineCap = "round";
+      ctx.strokeStyle = "rgba(252, 165, 165, 0.78)";
+      ctx.beginPath();
+      const a0 = proj(0.15, 0.65, 0), a1 = proj(0.12, 1.55, 0), a2 = proj(-0.48, 1.52, -0.15);
+      ctx.moveTo(a0.x, a0.y);
+      ctx.quadraticCurveTo(a1.x, a1.y, a2.x, a2.y);
+      ctx.stroke();
+
+      // Draw Upper Auricles (Atria)
+      const la = proj(0.55, 0.92, 0), ra = proj(-0.58, 0.90, 0);
+      ctx.fillStyle = "rgba(220, 38, 38, 0.62)";
+      ctx.beginPath(); ctx.arc(la.x, la.y, 0.46 * sc, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(ra.x, ra.y, 0.48 * sc, 0, Math.PI * 2); ctx.fill();
+
+      // Draw Proportionate Ventricles (Thick LV wall vs thinner RV wall)
+      const apex = proj(0.05, -1.62 * (1 - squeeze * 0.5), 0);
+      const lvTop = proj(0.88 * (1 - squeeze), 0.55, 0);
+      const rvTop = proj(-0.88 * (1 - squeeze), 0.52, 0);
+      const septumTop = proj(-0.04, 0.58, 0);
+
+      ctx.fillStyle = state.cutaway ? "rgba(153, 27, 27, 0.42)" : "rgba(185, 28, 28, 0.88)";
+      ctx.strokeStyle = "#f87171";
+      ctx.lineWidth = 4 * state.zoom;
+      ctx.beginPath();
+      ctx.moveTo(rvTop.x, rvTop.y);
+      ctx.quadraticCurveTo(proj(-1.05, -0.4, 0).x, proj(-1.05, -0.4, 0).y, apex.x, apex.y);
+      ctx.quadraticCurveTo(proj(1.08, -0.4, 0).x, proj(1.08, -0.4, 0).y, lvTop.x, lvTop.y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Septum
+      ctx.beginPath();
+      ctx.moveTo(septumTop.x, septumTop.y);
+      ctx.lineTo(apex.x, apex.y);
+      ctx.strokeStyle = "rgba(254, 202, 202, 0.65)";
+      ctx.lineWidth = 3 * state.zoom;
+      ctx.stroke();
+
+      // Tribhuja Apex-Anchored Triangles Overlay
+      if (state.triHighlight) {
+        ctx.strokeStyle = "rgba(251, 191, 36, 0.65)";
+        ctx.lineWidth = 1.2;
+        for (let k = -4; k <= 4; k++) {
+          const p1 = proj(k * 0.21, 0.52, 0.1);
+          const p2 = proj((k + 1) * 0.21, 0.52, 0.1);
+          ctx.beginPath();
+          ctx.moveTo(apex.x, apex.y);
+          ctx.lineTo(p1.x, p1.y);
+          ctx.lineTo(p2.x, p2.y);
+          ctx.closePath();
+          ctx.stroke();
+        }
+      }
+
+      // Draw Vortex Tracer Particles
+      for (let t of tracers) {
+        const pt = proj((t.x - 0.45) * 1.5, 0.55 - t.y * 1.95, 0.1);
+        const norm = Math.min(1, t.speed / 0.75);
+        ctx.fillStyle = `hsl(${(1 - norm) * 210}, 92%, 58%)`;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 2.6 * Math.sqrt(state.zoom), 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // SUB-CANVAS VISUALIZERS: ECG, 64x64 SOLVER + LOOP, PHI PLOT, 4D MRI COMPARE
+    // =========================================================================
+    function renderECG() {
+      const c = document.getElementById("ecgCanvas");
+      const w = (c.width = c.clientWidth * (window.devicePixelRatio || 1));
+      const h = (c.height = c.clientHeight * (window.devicePixelRatio || 1));
+      const ctx = c.getContext("2d");
+      ctx.scale(window.devicePixelRatio || 1, window.devicePixelRatio || 1);
+      const cw = c.clientWidth, ch = c.clientHeight;
+      ctx.clearRect(0, 0, cw, ch);
+
+      ctx.strokeStyle = "#10b981";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let x = 0; x < cw; x++) {
+        const ph = ((x / cw) + state.phase) % 1;
+        let y = ch * 0.58;
+        // P wave (SA depolarization), QRS complex (Purkinje depolarization), T wave
+        y -= 7 * Math.exp(-Math.pow((ph - 0.12) / 0.03, 2));
+        y += 5 * Math.exp(-Math.pow((ph - 0.26) / 0.012, 2));
+        y -= 26 * Math.exp(-Math.pow((ph - 0.29) / 0.014, 2));
+        y += 9 * Math.exp(-Math.pow((ph - 0.32) / 0.015, 2));
+        y -= 11 * Math.exp(-Math.pow((ph - 0.56) / 0.045, 2));
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      // Current phase cursor
+      ctx.strokeStyle = "#f43f5e";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(cw * 0.5, 4);
+      ctx.lineTo(cw * 0.5, ch - 4);
+      ctx.stroke();
+    }
+
+    function renderFluidSolverCanvas() {
+      const c = document.getElementById("fluidSolverCanvas");
+      const w = (c.width = c.clientWidth * (window.devicePixelRatio || 1));
+      const h = (c.height = c.clientHeight * (window.devicePixelRatio || 1));
+      const ctx = c.getContext("2d");
+      ctx.scale(window.devicePixelRatio || 1, window.devicePixelRatio || 1);
+      const cw = c.clientWidth, ch = c.clientHeight;
+      ctx.clearRect(0, 0, cw, ch);
+
+      const cellW = cw / N;
+      const cellH = ch / N;
+      for (let j = 1; j <= N; j += 2) {
+        for (let i = 1; i <= N; i += 2) {
+          if (!insideChamber(i, j)) continue;
+          const spd = Math.min(1, Math.hypot(u[IX(i, j)], v[IX(i, j)]) * 1.6);
+          ctx.fillStyle = `hsla(${(1 - spd) * 220}, 88%, 52%, 0.42)`;
+          ctx.fillRect((i - 1) * cellW, (j - 1) * cellH, cellW * 2, cellH * 2);
+
+          if (i % 4 === 1 && j % 4 === 1) {
+            const px = i * cellW;
+            const py = j * cellH;
+            ctx.strokeStyle = "#e2e8f0";
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(px, py);
+            ctx.lineTo(px + u[IX(i, j)] * 16, py + v[IX(i, j)] * 16);
+            ctx.stroke();
+          }
+        }
+      }
+
+      // Draw Draggable Circulation Integration Loop C
+      const lx = state.loopCenter.x * cw;
+      const ly = state.loopCenter.y * ch;
+      const lr = state.loopRadius * Math.min(cw, ch);
+      ctx.strokeStyle = "#fbbf24";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.arc(lx, ly, lr, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    function renderPhiPlot() {
+      const c = document.getElementById("phiPlotCanvas");
+      const w = (c.width = c.clientWidth * (window.devicePixelRatio || 1));
+      const h = (c.height = c.clientHeight * (window.devicePixelRatio || 1));
+      const ctx = c.getContext("2d");
+      ctx.scale(window.devicePixelRatio || 1, window.devicePixelRatio || 1);
+      const cw = c.clientWidth, ch = c.clientHeight;
+      ctx.clearRect(0, 0, cw, ch);
+
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let x = 10; x < cw - 10; x++) {
+        const ld = 1.0 + ((x - 10) / (cw - 20)) * 1.1; // 1.0 to 2.1
+        const eff = Math.exp(-Math.pow((ld - 1.618) / 0.34, 2));
+        const y = ch - 14 - eff * (ch - 26);
+        if (x === 10) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      // Current preset marker
+      const curLD = PRESETS[state.preset].aspectLD;
+      const mx = 10 + ((curLD - 1.0) / 1.1) * (cw - 20);
+      const curEff = Math.exp(-Math.pow((curLD - 1.618) / 0.34, 2));
+      const my = ch - 14 - curEff * (ch - 26);
+      ctx.fillStyle = "#fbbf24";
+      ctx.beginPath();
+      ctx.arc(mx, my, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#93a4c3";
+      ctx.font = "10px sans-serif";
+      ctx.fillText("L/D = 1.0 (Spherical)", 12, ch - 4);
+      ctx.fillText("φ ≈ 1.618 (Optimal Vortex)", cw * 0.45, 12);
+    }
+
+    function renderMRICompare() {
+      const c = document.getElementById("mriCompareCanvas");
+      const w = (c.width = c.clientWidth * (window.devicePixelRatio || 1));
+      const h = (c.height = c.clientHeight * (window.devicePixelRatio || 1));
+      const ctx = c.getContext("2d");
+      ctx.scale(window.devicePixelRatio || 1, window.devicePixelRatio || 1);
+      const cw = c.clientWidth, ch = c.clientHeight;
+      ctx.clearRect(0, 0, cw, ch);
+
+      // Left: Healthy Coherent Vortex Ring; Right: Dilated/Remodeled Dissipative Swirl
+      const centers = [
+        { x: cw * 0.26, y: ch * 0.54, label: "Healthy (Coherent Ring)", coherent: true },
+        { x: cw * 0.74, y: ch * 0.54, label: "Patient (Remodeled)", coherent: false }
+      ];
+      centers.forEach(item => {
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(item.x, item.y, item.coherent ? 38 : 52, 54, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        const rings = item.coherent ? 5 : 3;
+        for (let r = 1; r <= rings; r++) {
+          ctx.strokeStyle = item.coherent ? `hsla(${190 - r * 32}, 92%, 55%, 0.85)` : "rgba(56, 189, 248, 0.55)";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          const rad = r * (item.coherent ? 6.5 : 11);
+          const startA = state.phase * Math.PI * 2 + r * 0.5;
+          ctx.arc(item.x + (item.coherent ? 4 : -6), item.y, rad, startA, startA + Math.PI * 1.35);
+          ctx.stroke();
+        }
+        ctx.fillStyle = "#e2e8f0";
+        ctx.font = "11px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(item.label, item.x, 14);
+      });
+    }
+
+    // =========================================================================
+    // TELEMETRY & UI SYNCHRONIZATION
+    // =========================================================================
+    function updateTelemetry(fluidStats, washoutStats) {
+      const p = PRESETS[state.preset];
+      const ph = state.phase;
+
+      // Phase & Conduction Labels
+      let phaseName = "Early Diastole (E-Wave)";
+      let condName = "SA Node → Atrial Wave";
+      if (ph >= 0.18 && ph < 0.38) {
+        phaseName = "Diastasis / Vortex Roll-Up";
+        condName = "AV Node Delay → Bundle of His";
+      } else if (ph >= 0.38 && ph < 0.58) {
+        phaseName = "Atrial Kick (A-Wave)";
+        condName = "His Branches → Purkinje Fibers";
+      } else if (ph >= 0.58 && ph < 0.84) {
+        phaseName = "Ventricular Systole (Ejection)";
+        condName = "Apex-to-Base Myocardial Squeeze";
+      } else if (ph >= 0.84) {
+        phaseName = "Isovolumic Relaxation";
+        condName = "Ventricular Repolarization (T-Wave)";
+      }
+
+      document.getElementById("phaseStatus").textContent = phaseName;
+      document.getElementById("conductionStatus").textContent = condName;
+      document.getElementById("zoomReadout").textContent = state.zoom.toFixed(2) + "×";
+      document.getElementById("peakVelReadout").textContent = fluidStats.peakVel.toFixed(2) + " m/s";
+      document.getElementById("vftBadge").textContent = "VFT: " + (p.vft / Math.max(0.5, state.valveOpen)).toFixed(2);
+
+      // Solver Readouts
+      document.getElementById("circVal").textContent = (fluidStats.gamma >= 0 ? "+" : "") + fluidStats.gamma.toFixed(3) + " m²/s";
+      document.getElementById("curlVal").textContent = fluidStats.maxCurl.toFixed(1) + " s⁻¹";
+      document.getElementById("washoutVal").textContent = washoutStats.washoutPct.toFixed(1) + "%";
+      document.getElementById("residenceVal").textContent = washoutStats.meanAge.toFixed(2) + " beats";
+
+      // Golden Ratio, 3x3 Deformation Matrix & Dot Products
+      document.getElementById("phiRatioVal").textContent =
+        p.aspectLD.toFixed(3) + (Math.abs(p.aspectLD - 1.618) < 0.05 ? " (≈ φ)" : " (Remodeled)");
+
+      const sq = ph > 0.58 ? Math.sin(((ph - 0.58) / 0.42) * Math.PI) * p.contractility : 0;
+      const theta = sq * 0.24;
+      const lamR = 1.0 - 0.14 * sq;
+      const lamZ = 1.0 / (lamR * lamR);
+      const detF = lamR * lamR * lamZ;
+      document.getElementById("detFVal").textContent = detF.toFixed(3);
+
+      const dotOut = Math.cos((1.0 - sq) * 0.48 + (1.618 - p.aspectLD) * 0.55);
+      const deg = Math.round((Math.acos(Math.max(-1, Math.min(1, dotOut))) * 180) / Math.PI);
+      document.getElementById("dotOutflowVal").textContent = `+${dotOut.toFixed(2)} (cos ${deg}°)`;
+      document.getElementById("dotWallVal").textContent = (0.012 + state.regurg * 0.08).toFixed(3) + " m/s";
+
+      document.getElementById("m00").textContent = (lamR * Math.cos(theta)).toFixed(3);
+      document.getElementById("m01").textContent = (-lamR * Math.sin(theta)).toFixed(3);
+      document.getElementById("m02").textContent = (0.035 * sq).toFixed(3);
+      document.getElementById("m10").textContent = (lamR * Math.sin(theta)).toFixed(3);
+      document.getElementById("m11").textContent = (lamR * Math.cos(theta)).toFixed(3);
+      document.getElementById("m12").textContent = (-0.031 * sq).toFixed(3);
+      document.getElementById("m20").textContent = (-0.022 * sq).toFixed(3);
+      document.getElementById("m21").textContent = (0.041 * sq).toFixed(3);
+      document.getElementById("m22").textContent = lamZ.toFixed(3);
+
+      // Tribhuja Triangulation Area Readouts
+      const baseAreas = { full: 248.6, ventricles: 176.4, auricles: 72.2 };
+      const scaleArea =
+        state.preset === "dilated" ? 1.34 : state.preset === "stenotic" ? 1.14 : state.preset === "infarct" ? 1.18 : 1.0;
+      const curArea = baseAreas[state.triRegion] * scaleArea * (1.0 - 0.08 * sq);
+      const refArea = baseAreas[state.triRegion];
+      const divPct = ((curArea - refArea) / refArea) * 100;
+
+      document.getElementById("triAreaVal").textContent = curArea.toFixed(1) + " cm²";
+      const divEl = document.getElementById("triDivVal");
+      divEl.textContent = (divPct >= 0 ? "+" : "") + divPct.toFixed(1) + (Math.abs(divPct) < 6 ? "% (Normal)" : "% (Divergent)");
+      divEl.className = "val " + (Math.abs(divPct) < 6 ? "tag-good" : Math.abs(divPct) < 18 ? "tag-warn" : "tag-bad");
+      document.getElementById("apexBaseVal").textContent = (9.42 * Math.sqrt(p.aspectLD / 1.618) * (1 - 0.07 * sq)).toFixed(2) + " cm";
+      document.getElementById("wallThickVal").textContent = `${p.lvWallMm.toFixed(1)} / ${p.rvWallMm.toFixed(1)} mm`;
+    }
+
+    // =========================================================================
+    // CAMERA FOCUS & MULTI-INPUT ZOOM HANDLERS
+    // =========================================================================
+    function applyCameraZoomAndFocus() {
+      const targets = {
+        full: { pos: [0, 0.2, 6.2 / state.zoom], look: [0, 0.1, 0] },
+        valves: { pos: [0.1, 0.55, 3.4 / state.zoom], look: [0.0, 0.48, 0] },
+        apex: { pos: [0.25, -1.1, 3.3 / state.zoom], look: [0.22, -1.15, 0.2] },
+        aorta: { pos: [-0.15, 1.45, 3.6 / state.zoom], look: [-0.15, 1.35, 0] }
+      };
+      const cfg = targets[state.focus] || targets.full;
+      if (useWebGL && camera) {
+        camera.position.set(cfg.pos[0], cfg.pos[1], cfg.pos[2]);
+        if (controls) {
+          controls.target.set(cfg.look[0], cfg.look[1], cfg.look[2]);
+          controls.update();
+        } else {
+          camera.lookAt(cfg.look[0], cfg.look[1], cfg.look[2]);
+        }
+      }
+    }
+
+    function setZoom(nextZoom) {
+      state.zoom = Math.max(0.45, Math.min(3.5, nextZoom));
+      applyCameraZoomAndFocus();
+    }
+
+    // =========================================================================
+    // EVENT BINDINGS
+    // =========================================================================
+    document.getElementById("playPauseBtn").addEventListener("click", e => {
+      state.playing = !state.playing;
+      e.target.textContent = state.playing ? "Pause" : "Play";
+      e.target.classList.toggle("active", state.playing);
+    });
+
+    document.getElementById("audioBtn").addEventListener("click", e => {
+      state.audioOn = !state.audioOn;
+      e.target.textContent = state.audioOn ? "Lub-Dub Audio: ON" : "Lub-Dub Audio: OFF";
+      e.target.classList.toggle("active", state.audioOn);
+      if (state.audioOn) playHeartSound("lub");
+    });
+
+    document.getElementById("themeBtn").addEventListener("click", e => {
+      state.theme = state.theme === "dark" ? "neon" : "dark";
+      document.documentElement.setAttribute("data-theme", state.theme);
+      e.target.textContent = state.theme === "dark" ? "Theme: Dark Clinical" : "Theme: Neon Cyber-Lab";
+    });
+
+    document.getElementById("presetSelect").addEventListener("change", e => {
+      state.preset = e.target.value;
+      const p = PRESETS[state.preset];
+      state.valveOpen = p.valveOpen;
+      state.asymmetry = p.asymmetry;
+      state.regurg = p.regurg;
+      document.getElementById("valveOpenSlider").value = Math.round(p.valveOpen * 100);
+      document.getElementById("valveOpenVal").textContent = Math.round(p.valveOpen * 100) + "%";
+      document.getElementById("asymmetrySlider").value = Math.round(p.asymmetry * 100);
+      document.getElementById("asymmetryVal").textContent = p.asymmetry.toFixed(2) + " rad";
+      document.getElementById("regurgSlider").value = Math.round(p.regurg * 100);
+      document.getElementById("regurgVal").textContent = Math.round(p.regurg * 100) + "%";
+    });
+
+    document.getElementById("bpmSlider").addEventListener("input", e => {
+      state.bpm = Number(e.target.value);
+      document.getElementById("bpmVal").textContent = state.bpm + " BPM";
+    });
+
+    document.getElementById("scrubSlider").addEventListener("input", e => {
+      state.manualScrub = true;
+      state.phase = Number(e.target.value) / 100;
+      document.getElementById("phaseSliderVal").textContent = Math.round(state.phase * 100) + "% (Manual)";
+    });
+
+    document.querySelectorAll(".speed-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.manualScrub = false;
+        document.getElementById("phaseSliderVal").textContent = "Auto Live";
+        state.speed = Number(btn.dataset.speed);
+        document.querySelectorAll(".speed-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+      });
+    });
+
+    document.querySelectorAll(".focus-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.focus = btn.dataset.focus;
+        document.querySelectorAll(".focus-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        applyCameraZoomAndFocus();
+      });
+    });
+
+    document.getElementById("zoomInBtn").addEventListener("click", () => setZoom(state.zoom * 1.22));
+    document.getElementById("zoomOutBtn").addEventListener("click", () => setZoom(state.zoom / 1.22));
+    document.getElementById("resetCamBtn").addEventListener("click", () => {
+      state.focus = "full";
+      state.zoom = 1.0;
+      state.rotX = 0.12;
+      state.rotY = 0.25;
+      document.querySelectorAll(".focus-btn").forEach(b => b.classList.toggle("active", b.dataset.focus === "full"));
+      applyCameraZoomAndFocus();
+    });
+
+    window.addEventListener("keydown", e => {
+      if (e.key === "+" || e.key === "=") setZoom(state.zoom * 1.15);
+      if (e.key === "-" || e.key === "_") setZoom(state.zoom / 1.15);
+      if (e.key === "0") document.getElementById("resetCamBtn").click();
+    });
+
+    // Touch Pinch-to-Zoom & Drag Orbit on Stage
+    let pinchDist = null;
+    let dragStart = null;
+    stageEl.addEventListener("wheel", e => {
+      e.preventDefault();
+      setZoom(state.zoom * (e.deltaY < 0 ? 1.1 : 0.9));
+    }, { passive: false });
+
+    stageEl.addEventListener("touchstart", e => {
+      if (e.touches.length === 2) {
+        pinchDist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+      } else if (e.touches.length === 1) {
+        dragStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      }
+    }, { passive: true });
+
+    stageEl.addEventListener("touchmove", e => {
+      if (e.touches.length === 2 && pinchDist) {
+        const nextDist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        setZoom(state.zoom * (nextDist / pinchDist));
+        pinchDist = nextDist;
+      } else if (e.touches.length === 1 && dragStart && !useWebGL) {
+        state.rotY += (e.touches[0].clientX - dragStart.x) * 0.008;
+        dragStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      }
+    }, { passive: true });
+
+    // Layer Toggle Buttons
+    function bindToggle(id, prop, labelOn, labelOff) {
+      document.getElementById(id).addEventListener("click", e => {
+        state[prop] = !state[prop];
+        e.target.textContent = state[prop] ? labelOn : labelOff;
+        e.target.classList.toggle("active", state[prop]);
+      });
+    }
+    bindToggle("cutawayBtn", "cutaway", "Anterior Cutaway: ON", "Anterior Cutaway: OFF");
+    bindToggle("meshBtn", "mesh", "Epicardial Mesh: ON", "Epicardial Mesh: OFF");
+    bindToggle("lensBtn", "lens", "3D Inspection Lens: ON", "3D Inspection Lens: OFF");
+    bindToggle("heatzoneBtn", "heatzone", "Vortex Heatzone: ON", "Vortex Heatzone: OFF");
+    bindToggle("vectorsBtn", "vectors", "3D Velocity Vectors: ON", "3D Velocity Vectors: OFF");
+    bindToggle("conductionBtn", "conduction", "SA/AV/Purkinje: ON", "SA/AV/Purkinje: OFF");
+    bindToggle("coronaryBtn", "coronary", "Coronary Vessels: ON", "Coronary Vessels: OFF");
+    bindToggle("mriCompareBtn", "mriCompare", "4D Flow MRI Comparison: ON", "4D Flow MRI Comparison: OFF");
+
+    // Valve Sliders
+    document.getElementById("valveOpenSlider").addEventListener("input", e => {
+      state.valveOpen = Number(e.target.value) / 100;
+      document.getElementById("valveOpenVal").textContent = Math.round(state.valveOpen * 100) + "%";
+    });
+    document.getElementById("asymmetrySlider").addEventListener("input", e => {
+      state.asymmetry = Number(e.target.value) / 100;
+      document.getElementById("asymmetryVal").textContent = state.asymmetry.toFixed(2) + " rad";
+    });
+    document.getElementById("regurgSlider").addEventListener("input", e => {
+      state.regurg = Number(e.target.value) / 100;
+      document.getElementById("regurgVal").textContent = Math.round(state.regurg * 100) + "%";
+    });
+
+    // Tribhuja Triangulation Controls
+    document.querySelectorAll(".tri-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.triRegion = btn.dataset.tri;
+        document.querySelectorAll(".tri-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+      });
+    });
+    document.getElementById("triOverlayBtn").addEventListener("click", e => {
+      state.triHighlight = !state.triHighlight;
+      e.target.textContent = state.triHighlight ? "3D Mesh Highlight: ON" : "3D Mesh Highlight: OFF";
+      e.target.classList.toggle("active", state.triHighlight);
+    });
+
+    // Draggable Circulation Loop on Fluid Solver Canvas
+    const solverCanvas = document.getElementById("fluidSolverCanvas");
+    function updateLoopPos(clientX, clientY) {
+      const rect = solverCanvas.getBoundingClientRect();
+      state.loopCenter.x = Math.max(0.18, Math.min(0.82, (clientX - rect.left) / rect.width));
+      state.loopCenter.y = Math.max(0.18, Math.min(0.82, (clientY - rect.top) / rect.height));
+    }
+    solverCanvas.addEventListener("pointerdown", e => {
+      state.draggingLoop = true;
+      updateLoopPos(e.clientX, e.clientY);
+    });
+    window.addEventListener("pointermove", e => {
+      if (state.draggingLoop) updateLoopPos(e.clientX, e.clientY);
+    });
+    window.addEventListener("pointerup", () => {
+      state.draggingLoop = false;
+    });
+
+    window.addEventListener("resize", () => {
+      if (useWebGL && renderer && camera) {
+        camera.aspect = stageEl.clientWidth / stageEl.clientHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(stageEl.clientWidth, stageEl.clientHeight);
+      }
+    });
+
+    // =========================================================================
+    // MAIN ANIMATION LOOP
+    // =========================================================================
+    let lastTime = performance.now();
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const rawDt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      if (state.playing && !state.manualScrub) {
+        const cyclesPerSec = (state.bpm / 60) * state.speed;
+        const prevPhase = state.phase;
+        state.phase = (state.phase + rawDt * cyclesPerSec) % 1.0;
+
+        // Trigger Lub at S1 (mitral/tricuspid closure ~0.58) & Dub at S2 (aortic closure ~0.86)
+        if (prevPhase < 0.58 && state.phase >= 0.58) playHeartSound("lub");
+        if (prevPhase < 0.86 && state.phase >= 0.86) playHeartSound("dub");
+      }
+
+      const simDt = state.playing ? Math.max(0.002, rawDt * state.speed) : 0.001;
+      const washoutStats = stepFluid(simDt);
+      const fluidStats = computeFluidMetrics();
+
+      if (useWebGL) updateWebGL(simDt);
+      else renderFallback3D();
+
+      renderECG();
+      renderFluidSolverCanvas();
+      renderPhiPlot();
+      renderMRICompare();
+      updateTelemetry(fluidStats, washoutStats);
+    }
+
+    let initialized = false;
+    function boot() {
+      if (initialized) return;
+      initialized = true;
+      initWebGL();
+      requestAnimationFrame(animate);
+    }
+
+    window.addEventListener("cardiovortex-ready", boot);
+    window.addEventListener("cardiovortex-fallback", boot);
+    setTimeout(boot, 1800);
+  </script>
+</body>
+</html>
